@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>注册/登录</title>
+  <style>
+    body { font-family: sans-serif; }
+    #container { width: 300px; margin: 0 auto; padding: 20px; border: 1px solid #ccc; }
+    input[type="text"], input[type="password"] { width: 100%; padding: 8px; margin-bottom: 10px; box-sizing: border-box; }
+    button { width: 100%; padding: 10px; background-color: #4CAF50; color: white; border: none; cursor: pointer; }
+    .error { color: red; }
+    #register-form { display: none; } /* 初始隐藏注册表单 */
+  </style>
+</head>
+<body>
+  
+<div id="container">
+  <div id="login-form">
+    <h2>登录</h2>
+    <input type="text" id="login-username" placeholder="用户名">
+    <input type="password" id="login-password" placeholder="密码">
+    <button onclick="login()">登录</button>
+    <div id="login-error" class="error"></div>
+    <button onclick="showRegisterForm()">注册</button> 
+  </div>
+  <div id="register-form">
+    <h2>注册</h2>
+    <input type="text" id="register-username" placeholder="用户名">
+    <input type="password" id="register-password" placeholder="密码">
+    <button onclick="register()">注册</button>
+    <div id="register-error" class="error"></div>
+    <button onclick="showLoginForm()">返回登录</button>
+  </div>
+</div>
+
+<script>
+  async function register() {
+    const username = document.getElementById('register-username').value;
+    const password = document.getElementById('register-password').value;
+    const registerError = document.getElementById('register-error');
+    try {
+      const response = await fetch('/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      if (response.ok) {
+        registerError.textContent = '注册成功!';
+      } else if (response.status === 409) {
+        registerError.textContent = '用户名已存在';
+      } else {
+        registerError.textContent = '注册失败';
+      }
+    } catch (error) {
+      console.error('注册错误:', error);
+      registerError.textContent = '注册错误';
+    }
+  }
+
+  async function login() {
+    const username = document.getElementById('login-username').value;
+    const password = document.getElementById('login-password').value;
+    const loginError = document.getElementById('login-error');
+    try {
+      const response = await fetch('/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      if (response.ok) {
+        loginError.textContent = '登录成功!';
+        //  这里可以根据后端返回的 token 进行后续操作，例如跳转到其他页面
+        // 假设后端返回的 token 或数据在 response.body 或 response.json() 中
+        response.json().then(data => {
+          const token = data.token;  // 获取后端返回的 token（假设后端返回的是 token）
+          console.log(token);
+          // 你可以将 token 存储在本地存储、会话存储或 Cookie 中，以便后续请求使用
+          localStorage.setItem('authToken', token); // 将 token 存储在 localStorage
+          // 登录成功后，跳转到目标页面（例如：主页、仪表盘等）
+          window.location.href = '/search.html'; // 跳转到仪表盘页面，替换为你想要的页面 URL
+          // window.location.href = '/webpage_snapshots/0a110a64a64b5c8bf9d71fe5090f7da8f87c779344b0cffa8ea0f77bbebdee87.html';
+        });
+      } else if (response.status === 401) {
+        loginError.textContent = '用户名或密码错误';
+      } else {
+        loginError.textContent = '登录失败';
+      }
+    } catch (error) {
+      console.error('登录错误:', error);
+      loginError.textContent = '登录错误';
+    }
+  }
+
+  function showRegisterForm() {
+    document.getElementById('login-form').style.display = 'none';
+    document.getElementById('register-form').style.display = 'block';
+  }
+
+  function showLoginForm() {
+    document.getElementById('register-form').style.display = 'none';
+    document.getElementById('login-form').style.display = 'block';
+  }
+</script>
+</body>
+</html>

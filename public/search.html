@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Web Search Engine</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 20px;
+        background-color: #f4f4f4;
+      }
+      .container {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 20px;
+        background-color: white;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      }
+      h1 {
+        text-align: center;
+        color: #333;
+      }
+      input, button {
+        padding: 10px;
+        margin: 10px 0;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .results {
+        margin-top: 20px;
+      }
+      .result-item {
+        background-color: #f9f9f9;
+        padding: 10px;
+        margin-bottom: 10px;
+        border-radius: 4px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+      }
+      .result-item a {
+        font-weight: bold;
+        color: #007bff;
+        text-decoration: none;
+      }
+      .result-item a:hover {
+        text-decoration: underline;
+      }
+      .result-item p {
+        margin: 5px 0;
+      }
+      .search-options {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .search-options button {
+        padding: 8px 12px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        cursor: pointer;
+        background-color: #f0f0f0;
+      }
+      .search-options button.active {
+        background-color: #007bff;
+        color: white;
+        border-color: #007bff;
+      }
+      .search-bar {
+        display: flex;
+        flex-direction: column; /* Items arranged vertically */
+        position: relative;
+        width: 100%; /* Example width, adjust as needed */
+      }
+      #search-input {
+        width: calc(100% - 20%); /* Adjust width based on button size */
+        box-sizing: border-box;
+        margin: 0; /* Remove default margin */
+      }
+      #search-btn {
+        width: 20%;  /* Fixed width for the button */
+        margin: 0; /* Remove default margin */
+      }
+      .search-inputs { /* New container for input and button */
+        display: flex;
+        align-items: center; /* Vertically center input and button */
+      }
+      #search-history, #search-suggestion {
+        display: none;
+        position: absolute;
+        top: calc(40px);
+        left: 0;
+        width: 100%;
+        background-color: white;
+        border: 1px solid #ccc;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        padding: 10px;
+        max-height: 200px;
+        overflow-y: auto;
+        z-index: 10;
+        box-sizing: border-box; /* Ensure padding and border are included in width */
+      }
+      .history-actions {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 10px;
+      }
+      #clear-history, #close-history {
+        padding: 5px 10px;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      #search-history ul, #search-suggestion ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      #search-history li, #search-suggestion li {
+        padding: 5px;
+        border-bottom: 1px solid #eee;
+        cursor: pointer;
+      }
+      #search-history li:hover, #search-suggestion li:hover {
+        background-color: #f5f5f5;
+      }
+      #search-history .history-actions {
+        margin-top: 10px;
+        text-align: right;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Simple Web Search Engine</h1>
+      <div>
+        <h3>Search Pages</h3>
+        <div class="search-options">
+          <!-- <div>
+            <p>Category:</p>
+            <button class="category-btn active" data-index="news">News</button>
+            <button class="category-btn" data-index="graduate">graduate</button>
+          </div> -->
+          <div>
+            <p>Search Type:</p>
+            <button class="search-type-btn active" data-type="normal">站内查询</button>
+            <button class="search-type-btn" data-type="term">短语查询</button>
+            <button class="search-type-btn" data-type="wildcard">通配查询</button>
+            <button class="search-type-btn" data-type="file">文件查询</button>
+            <!-- <button class="search-type-btn" data-type="phrase">Phrase</button> -->
+          </div>
+        </div>
+
+        <div class="search-bar">
+          <div class="search-inputs">
+            <input type="text" id="search-input" placeholder="Search for a page...">
+            <button id="search-btn">Search</button>
+          </div>
+          <div id="search-history">
+            <ul id="history-list"></ul>
+            <div class="history-actions">
+              <button id="clear-history">Clear History</button>
+              <button id="close-history">Close</button>
+            </div>
+          </div>
+          
+          <div id="search-suggestion">
+            <ul id="suggestion-list"></ul>
+          </div>
+
+        </div>
+
+        <div id="search-results" class="results"></div>
+      </div>
+    </div>
+
+    <script>
+      // 从 localStorage 获取 token
+      const token = localStorage.getItem('authToken');
+      console.log(token);
+
+      const searchInput = document.getElementById('search-input');
+      const searchResults = document.getElementById('search-results');
+      const searchBtn = document.getElementById('search-btn');
+      const searchHistory = document.getElementById('search-history');
+      const historyList = document.getElementById('history-list');
+      const clearHistoryBtn = document.getElementById('clear-history');
+      const closeHistoryBtn = document.getElementById('close-history');
+      const searchSuggestion = document.getElementById('search-suggestion');
+      const suggestionList = document.getElementById('suggestion-list');
+
+      let currentCategory = "news";
+      let currentSearchType = "normal";
+      const categoryBtns = document.querySelectorAll('.category-btn');
+      categoryBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          categoryBtns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentCategory = btn.dataset.index;
+        });
+      });
+
+      const searchTypeBtns = document.querySelectorAll('.search-type-btn');
+      searchTypeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          searchTypeBtns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentSearchType = btn.dataset.type;
+        });
+      });
+
+      searchBtn.addEventListener('click', async () => {
+        searchHistory.style.display = 'none';
+        searchSuggestion.style.display = "none";
+
+        const query = searchInput.value;
+        const indexName = currentCategory;  // Use the selected category
+        const searchType = currentSearchType;
+        if (!query) {
+          searchResults.innerHTML = '<p>Please enter a search query.</p>';
+          return;
+        }
+        searchResults.innerHTML = 'Searching... Please wait.';
+        try {
+          let response;
+          if (searchType == "normal") {
+            // response = await fetch(`http://localhost:3000/search?query=${query}&indexName=${indexName}`);
+            response = await fetch(`http://localhost:3000/search?query=${query}&indexName=${indexName}`, {
+              method: 'GET',  //  保持 GET 方法
+              headers: {
+                'Authorization': `Bearer ${token}`, // 添加 Authorization header
+              },
+            });
+            if (!response.ok) {
+              throw new Error(`HTTP error! status: ${response.status}`);
+            }
+          } else if (searchType == "term") {
+            // response = await fetch(`http://localhost:3000/wildcard-search?query=${query}&indexName=${indexName}`);
+            response = await fetch(`http://localhost:3000/term-search?query=${query}&indexName=${indexName}`, {
+              method: 'GET',  //  保持 GET 方法
+              headers: {
+                'Authorization': `Bearer ${token}`, // 添加 Authorization header
+              },
+            });
+            if (!response.ok) {
+              throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+          } else if (searchType == "wildcard") {
+            // response = await fetch(`http://localhost:3000/wildcard-search?query=${query}&indexName=${indexName}`);
+            response = await fetch(`http://localhost:3000/wildcard-search?query=${query}&indexName=${indexName}`, {
+              method: 'GET',  //  保持 GET 方法
+              headers: {
+                'Authorization': `Bearer ${token}`, // 添加 Authorization header
+              },
+            });
+            if (!response.ok) {
+              throw new Error(`HTTP error! status: ${response.status}`);
+            }
+          } else {
+            response = await fetch(`http://localhost:3000/file-search?query=${query}&indexName=${indexName}`, {
+              method: 'GET',  //  保持 GET 方法
+              headers: {
+                'Authorization': `Bearer ${token}`, // 添加 Authorization header
+              },
+            });
+            if (!response.ok) {
+              throw new Error(`HTTP error! status: ${response.status}`);
+            }
+          }
+          const data = await response.json();
+          console.log(data)
+          searchResults.innerHTML = '';
+          if (data.results.length === 0) {
+            searchResults.innerHTML = '<p>No results found.</p>';
+          } else {
+            data.results.forEach(result => {
+              const div = document.createElement('div');
+              div.classList.add('result-item');
+              // 使用正则表达式提取所有中文字符
+              let contentChineseOnly = result._source.content.replace(/[^\u4e00-\u9fa5]/g, '');
+
+              // 截取只包含中文字符的前 200 个字符
+              let contentPreview = contentChineseOnly.substring(0, 200);
+
+              // 如果内容的中文字符数量超过 200，则添加“...继续阅读”
+              if (contentChineseOnly.length > 200) {
+                contentPreview += '...';
+              }
+              div.innerHTML = `
+                <a href="#" 
+                  data-url="${result._source.url}"
+                  data-snapshotId="${result._source.snapshotId}"  
+                  data-title="${result._source.title}" 
+                  class="result-link">${result._source.title}</a>
+                <p>${result._source.url}</p>
+                <p>${contentPreview}</p>
+                <p><strong>Files:</strong></p>
+                <ul>
+                  ${result._source.files.map(file => `<li><a href="${file.url}" target="_blank">${file.text}</a></li>`).join('')}
+                </ul>
+              `;
+              searchResults.appendChild(div);
+            });
+
+             // 为所有结果链接添加点击事件监听器
+            document.querySelectorAll('.result-link').forEach(link => {
+                link.addEventListener('click', async (e) => {
+                    e.preventDefault(); // 阻止默认跳转行为
+                    const snapshotId = e.target.dataset.snapshotid;
+                    // console.log(e.target.dataset)
+                    const title = e.target.dataset.title;
+                    const url = e.target.dataset.url;
+                    // const url = `/webpage_snapshots/${snapshotId}.html`;
+                    try {
+                        await fetch(`http://localhost:3000/click?url=${url}&title=${title}`, {
+                          method: 'GET',  //  保持 GET 方法
+                          headers: {
+                            'Authorization': `Bearer ${token}`, // 添加 Authorization header
+                          },
+                        });
+                        if (response.ok) {
+                            // 请求成功后再跳转到目标URL
+                            window.open(`/webpage_snapshots/${snapshotId}.html`, '_blank');
+                        } else {
+                            console.error('Failed to log click');
+                            // 即使日志记录失败，仍然允许用户访问链接
+                            window.open(`/webpage_snapshots/${snapshotId}.html`, '_blank');
+                        }
+                    } catch (error) {
+                        console.error('Error logging click:', error);
+                        // 发生错误时仍然允许用户访问链接
+                        window.open(`/webpage_snapshots/${snapshotId}.html`, '_blank');
+                    }
+                });
+            });
+          }
+        } catch (error) {
+          searchResults.innerHTML = '<p>Error performing search.</p>';
+        }
+      });
+
+      // 监听输入框获取焦点事件
+      searchInput.addEventListener('focus', () => {
+        const query = searchInput.value;
+
+        // 仅当输入框为空时才显示搜索历史
+        if (query === '') {
+          loadSearchHistory().then(() => { // 确保历史记录加载完成后再显示
+            searchHistory.style.display = 'block';
+            searchHistory.style.width = `${searchInput.offsetWidth}px`;
+          });
+        }
+      });
+
+      // 监听用户输入
+      searchInput.addEventListener('input', async function () {
+        searchHistory.style.display = 'none';
+        const query = searchInput.value;
+
+        if (query === '') {
+          searchSuggestion.style.display = "none";
+        } else {
+          try {
+            searchSuggestion.style.display = "block";
+            // const response = await fetch(`http://localhost:3000/search-suggestions?query=${query}`);
+            const response = await fetch(`http://localhost:3000/search-suggestions?query=${query}`, {
+              method: 'GET',  //  保持 GET 方法
+              headers: {
+                'Authorization': `Bearer ${token}`, // 添加 Authorization header
+              },
+            });
+            const suggestions = await response.json();
+            suggestionList.innerHTML = ''; // 清空之前的建议
+            // 显示新的建议
+            suggestions.forEach(suggestion => {
+              const li = document.createElement('li');
+              li.textContent = suggestion;
+              suggestionList.appendChild(li);
+              // 添加点击事件，用户点击建议时填充到输入框
+              li.addEventListener('click', () => {
+                searchInput.value = suggestion;
+                suggestionList.innerHTML = '';  // 清空建议列表
+              });
+            });
+          } catch (error) {
+            console.error('Error fetching suggestions:', error);
+          }
+      }
+      });
+
+      closeHistoryBtn.addEventListener('click', () => {
+        searchHistory.style.display = 'none';
+      });
+
+      clearHistoryBtn.addEventListener('click', async () => {
+        try {
+          // const response = await fetch('/clear-history', { method: 'DELETE' });
+          // 使用 DELETE 请求清除当前用户的历史记录
+          const response = await fetch('http://localhost:3000/clear-history', {
+            method: 'DELETE',  // 保持 DELETE 方法
+            headers: {
+              'Authorization': `Bearer ${token}`,  // 添加 Authorization header
+            },
+          });
+          if (response.ok) {
+            historyList.innerHTML = '';
+            searchHistory.style.display = 'none';
+            alert("Search history cleared!");
+          } else {
+            alert("Error clearing history. Please try again.");
+          }
+        } catch (error) {
+          console.error("Error clearing history:", error);
+          alert("Error clearing history. Please try again.");
+        }
+      });
+
+      async function loadSearchHistory() {
+        try {
+          // const response = await fetch('/search-history');
+          // 使用 GET 请求获取当前用户的搜索历史
+          const response = await fetch('http://localhost:3000/search-history', {
+            method: 'GET',  // 保持 GET 方法
+            headers: {
+              'Authorization': `Bearer ${token}`,  // 添加 Authorization header
+            },
+          });
+          if (response.ok) {
+            const history = await response.json();
+            displayHistory(history);
+          } else {
+            console.error("Error fetching search history:", response.status);
+          }
+        } catch (error) {
+          console.error("Error fetching search history:", error);
+        }
+      }
+
+      function displayHistory(history) {
+        historyList.innerHTML = '';
+        if (history.length === 0) {
+          historyList.innerHTML = '<li>No search history yet.</li>';
+          return;
+        }
+        history.forEach(item => {
+          const li = document.createElement('li');
+          li.textContent = item.query;
+          li.addEventListener('click', () => {
+            searchInput.value = item.query;
+            searchHistory.style.display = 'none';
+          });
+          historyList.appendChild(li);
+        });
+      }
+    </script>
+  </body>
+</html>
